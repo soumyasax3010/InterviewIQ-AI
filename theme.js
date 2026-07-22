@@ -1,52 +1,52 @@
 import { createTheme } from '@mui/material/styles';
-import { red, grey } from '@mui/material/colors';
+import { red } from '@mui/material/colors';
 
-// Create a theme instance.
 const theme = createTheme({
   palette: {
+    mode: 'dark',
     primary: {
-      main: '#1976d2', // A professional blue
-      light: '#42a5f5',
-      dark: '#1565c0',
-      contrastText: '#ffffff',
+      main: '#7C3AED',
+      light: '#A78BFA',
+      dark: '#5B21B6',
+      contrastText: '#FFFFFF',
     },
     secondary: {
-      main: '#dc004e', // A vibrant pink/red for accents
-      light: '#ff4081',
-      dark: '#9a0036',
-      contrastText: '#ffffff',
+      main: '#22D3EE',
+      light: '#67E8F9',
+      dark: '#0891B2',
+      contrastText: '#09090B',
     },
     error: {
       main: red.A400,
     },
     background: {
-      default: grey[100], // A very light grey for the app background
-      paper: '#ffffff',   // White for paper elements
+      default: '#09090B',
+      paper: '#18181B',
     },
     text: {
-      primary: grey[900], // Dark grey for primary text
-      secondary: grey[700], // Medium grey for secondary text
+      primary: '#FFFFFF',
+      secondary: '#A1A1AA',
     }
   },
   typography: {
-    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
+    fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     h4: {
       fontWeight: 700,
-      color: '#333333', // Darker color for main headings
+      color: '#FFFFFF',
       marginBottom: '0.75em',
     },
     h5: {
       fontWeight: 600,
-      color: '#444444',
+      color: '#FFFFFF',
       marginBottom: '0.5em',
     },
     h6: {
       fontWeight: 600,
-      color: '#555555', // Slightly lighter for subheadings
+      color: '#A1A1AA',
       marginBottom: '0.5em',
     },
     button: {
-      textTransform: 'none', // Keep button text case as is
+      textTransform: 'none',
       fontWeight: 500,
       letterSpacing: '0.5px',
     },
@@ -54,39 +54,45 @@ const theme = createTheme({
       lineHeight: 1.6,
     },
     caption: {
-      color: grey[600],
+      color: '#A1A1AA',
     }
   },
   shape: {
-    borderRadius: 8, // Default border radius for components
+    borderRadius: 10,
   },
   components: {
     MuiPaper: {
       styleOverrides: {
         root: {
-          // borderRadius: 12, // Slightly more rounded corners for paper
-          boxShadow: '0px 5px 15px rgba(0,0,0,0.08)', // Softer, more modern shadow
+          backgroundImage: 'none',
+          boxShadow: '0 12px 36px rgba(0,0,0,0.16)',
         }
       }
     },
     MuiButton: {
       styleOverrides: {
         root: {
-          // borderRadius: 8, // Consistent rounded corners for buttons
-          padding: '10px 20px', // More generous padding
-          boxShadow: 'none', // Remove default button shadow for a flatter look, can add on hover
+          minHeight: 40,
+          padding: '10px 20px',
+          borderRadius: 10,
+          boxShadow: 'none',
+          transition: 'background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease, transform 180ms ease',
+          '&.Mui-focusVisible': {
+            outline: '2px solid #A78BFA',
+            outlineOffset: 2,
+          },
           '&:hover': {
-            boxShadow: '0px 2px 8px rgba(0,0,0,0.1)', // Subtle shadow on hover
+            boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
           }
         },
         containedPrimary: {
           '&:hover': {
-            backgroundColor: '#1565c0', // Darken primary on hover
+            backgroundColor: '#5B21B6',
           }
         },
         containedSecondary: {
           '&:hover': {
-            backgroundColor: '#9a0036', // Darken secondary on hover
+            backgroundColor: '#0891B2',
           }
         },
       }
@@ -95,19 +101,13 @@ const theme = createTheme({
       styleOverrides: {
         root: {
           '& .MuiOutlinedInput-root': {
-            // borderRadius: 8, // Rounded corners for text fields
-            '& fieldset': {
-              // borderColor: 'rgba(0, 0, 0, 0.23)',
-            },
+            borderRadius: 10,
             '&:hover fieldset': {
-              borderColor: '#1976d2', // Primary color border on hover
+              borderColor: '#7C3AED',
             },
-            // '&.Mui-focused fieldset': {
-            //   borderColor: '#1976d2', // Primary color border when focused
-            // },
           },
           '& .MuiInputLabel-root.Mui-focused': {
-            color: '#1976d2', // Primary color for label when focused
+            color: '#A78BFA',
           }
         }
       }
@@ -115,8 +115,13 @@ const theme = createTheme({
     MuiIconButton: {
       styleOverrides: {
         root: {
+          transition: 'background-color 180ms ease, color 180ms ease, transform 180ms ease',
+          '&.Mui-focusVisible': {
+            outline: '2px solid #A78BFA',
+            outlineOffset: 2,
+          },
           '&:hover': {
-            backgroundColor: 'rgba(0, 0, 0, 0.06)' // Standard hover for icon buttons
+            backgroundColor: 'rgba(255, 255, 255, 0.08)'
           }
         }
       }
@@ -124,7 +129,6 @@ const theme = createTheme({
     MuiChip: {
       styleOverrides: {
         root: {
-          // borderRadius: 16, // More rounded chips
           fontWeight: 500,
         }
       }
@@ -132,7 +136,7 @@ const theme = createTheme({
     MuiAppBar: {
         styleOverrides: {
             root: {
-                boxShadow: '0px 2px 4px -1px rgba(0,0,0,0.06), 0px 4px 5px 0px rgba(0,0,0,0.04), 0px 1px 10px 0px rgba(0,0,0,0.03)', // Softer app bar shadow
+                boxShadow: '0px 2px 4px -1px rgba(0,0,0,0.06), 0px 4px 5px 0px rgba(0,0,0,0.04), 0px 1px 10px 0px rgba(0,0,0,0.03)',
             }
         }
     },
@@ -140,7 +144,7 @@ const theme = createTheme({
         styleOverrides: {
             root: {
                 '& .MuiListItem-root': {
-                    borderRadius: 8, // Rounded list items if they are interactive
+                    borderRadius: 10,
                 }
             }
         }
@@ -148,8 +152,7 @@ const theme = createTheme({
     MuiCard: {
         styleOverrides: {
             root: {
-                // borderRadius: 12,
-                // boxShadow: '0px 5px 15px rgba(0,0,0,0.08)',
+                borderRadius: 12,
             }
         }
     }

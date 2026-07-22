@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import Head from 'next/head';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -27,6 +28,7 @@ import {
   ListItemText,
   Paper,
   Snackbar,
+  Stack,
   Switch,
   TextField,
   Toolbar,
@@ -37,6 +39,7 @@ import {
 
 // MUI Icons
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
 import HearingIcon from '@mui/icons-material/Hearing';
@@ -52,24 +55,90 @@ import SmartToyIcon from '@mui/icons-material/SmartToy';
 import SpeakerNotesIcon from '@mui/icons-material/SpeakerNotes';
 import StopScreenShareIcon from '@mui/icons-material/StopScreenShare';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
+import AssessmentRoundedIcon from '@mui/icons-material/AssessmentRounded';
 
 // Third-party Libraries
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import hljs from 'highlight.js';
+import hljs from 'highlight.js/lib/core';
+import javascript from 'highlight.js/lib/languages/javascript';
+import typescript from 'highlight.js/lib/languages/typescript';
+import python from 'highlight.js/lib/languages/python';
+import java from 'highlight.js/lib/languages/java';
+import bash from 'highlight.js/lib/languages/bash';
+import jsonLang from 'highlight.js/lib/languages/json';
+import sql from 'highlight.js/lib/languages/sql';
+import cpp from 'highlight.js/lib/languages/cpp';
+import csharp from 'highlight.js/lib/languages/csharp';
+import go from 'highlight.js/lib/languages/go';
+import rust from 'highlight.js/lib/languages/rust';
+import ruby from 'highlight.js/lib/languages/ruby';
+import php from 'highlight.js/lib/languages/php';
+import xml from 'highlight.js/lib/languages/xml';
+import css from 'highlight.js/lib/languages/css';
+import yaml from 'highlight.js/lib/languages/yaml';
+import markdownLang from 'highlight.js/lib/languages/markdown';
 import 'highlight.js/styles/atom-one-dark.css';
 import throttle from 'lodash.throttle';
-import * as SpeechSDK from 'microsoft-cognitiveservices-speech-sdk';
 import OpenAI from 'openai';
 import ReactMarkdown from 'react-markdown';
-import ScrollToBottom from 'react-scroll-to-bottom';
-
 // Local Imports
-import SettingsDialog from '../components/SettingsDialog';
+import FlowBreadcrumbs from '../components/FlowBreadcrumbs';
 import { setAIResponse } from '../redux/aiResponseSlice';
 import { addToHistory } from '../redux/historySlice';
 import { clearTranscription, setTranscription } from '../redux/transcriptionSlice';
-import { getConfig, setConfig as saveConfig } from '../utils/config';
+import { getConfig } from '../utils/config';
+import { buildInterviewSystemPrompt } from '../utils/interviewPrompt';
 
+// Register only the languages we actually highlight so the full highlight.js
+// bundle (190+ languages) is never pulled into the client.
+hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('js', javascript);
+hljs.registerLanguage('typescript', typescript);
+hljs.registerLanguage('ts', typescript);
+hljs.registerLanguage('python', python);
+hljs.registerLanguage('py', python);
+hljs.registerLanguage('java', java);
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('sh', bash);
+hljs.registerLanguage('shell', bash);
+hljs.registerLanguage('json', jsonLang);
+hljs.registerLanguage('sql', sql);
+hljs.registerLanguage('cpp', cpp);
+hljs.registerLanguage('c++', cpp);
+hljs.registerLanguage('csharp', csharp);
+hljs.registerLanguage('cs', csharp);
+hljs.registerLanguage('go', go);
+hljs.registerLanguage('rust', rust);
+hljs.registerLanguage('rs', rust);
+hljs.registerLanguage('ruby', ruby);
+hljs.registerLanguage('rb', ruby);
+hljs.registerLanguage('php', php);
+hljs.registerLanguage('xml', xml);
+hljs.registerLanguage('html', xml);
+hljs.registerLanguage('css', css);
+hljs.registerLanguage('yaml', yaml);
+hljs.registerLanguage('yml', yaml);
+hljs.registerLanguage('markdown', markdownLang);
+hljs.registerLanguage('md', markdownLang);
+
+// The Speech SDK is large and only needed once recording starts. Load it on
+// demand and cache the resolved module so repeated calls reuse one instance.
+let speechSDKPromise = null;
+function loadSpeechSDK() {
+  if (!speechSDKPromise) {
+    speechSDKPromise = import('microsoft-cognitiveservices-speech-sdk');
+  }
+  return speechSDKPromise;
+}
+
+const ScrollToBottom = dynamic(() => import('react-scroll-to-bottom'), {
+  ssr: false,
+  loading: () => <Box sx={{ minHeight: 80 }} />,
+});
+
+const SettingsDialog = dynamic(() => import('../components/SettingsDialog'), {
+  ssr: false,
+});
 
 
 function debounce(func, timeout = 100) {
@@ -84,10 +153,13 @@ function debounce(func, timeout = 100) {
 
 
 export default function InterviewPage() {
+  const router = useRouter();
   const dispatch = useDispatch();
   const transcriptionFromStore = useSelector(state => state.transcription);
   const aiResponseFromStore = useSelector(state => state.aiResponse);
   const history = useSelector(state => state.history);
+  const resume = useSelector(state => state.resume);
+  const interviewConfig = useSelector(state => state.interviewConfig);
   const theme = useTheme();
 
   const [appConfig, setAppConfig] = useState(getConfig());
@@ -110,6 +182,7 @@ export default function InterviewPage() {
   const [autoScroll, setAutoScroll] = useState(true);
   const [aiResponseSortOrder, setAiResponseSortOrder] = useState('newestAtTop');
   const [isPipWindowActive, setIsPipWindowActive] = useState(false);
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
 
   const pipWindowRef = useRef(null);
   const documentPipWindowRef = useRef(null);
@@ -121,6 +194,9 @@ export default function InterviewPage() {
   const isManualModeRef = useRef(isManualMode);
   const systemAutoModeRef = useRef(systemAutoMode);
   const throttledDispatchSetAIResponseRef = useRef(null);
+  const reportNavigationTimerRef = useRef(null);
+  const resumeRef = useRef(resume);
+  const interviewConfigRef = useRef(interviewConfig);
 
   const showSnackbar = useCallback((message, severity = 'info') => {
     setSnackbarMessage(message);
@@ -134,6 +210,24 @@ export default function InterviewPage() {
     setIsAILoading(true);
     setSystemAutoMode(newConfig.systemAutoMode !== undefined ? newConfig.systemAutoMode : true);
     setIsManualMode(newConfig.isManualMode !== undefined ? newConfig.isManualMode : false);
+  };
+
+  useEffect(() => {
+    if (router.isReady && router.query.generated === '1') {
+      showSnackbar('Interview generated.', 'success');
+    }
+  }, [router.isReady, router.query.generated, showSnackbar]);
+
+  useEffect(() => () => {
+    if (reportNavigationTimerRef.current) clearTimeout(reportNavigationTimerRef.current);
+  }, []);
+
+  const handleOpenReport = () => {
+    if (isLoadingReport) return;
+    setIsLoadingReport(true);
+    reportNavigationTimerRef.current = setTimeout(() => {
+      router.push('/report?ready=1');
+    }, 700);
   };
 
   useEffect(() => {
@@ -173,6 +267,8 @@ export default function InterviewPage() {
 
   useEffect(() => { isManualModeRef.current = isManualMode; }, [isManualMode]);
   useEffect(() => { systemAutoModeRef.current = systemAutoMode; }, [systemAutoMode]);
+  useEffect(() => { resumeRef.current = resume; }, [resume]);
+  useEffect(() => { interviewConfigRef.current = interviewConfig; }, [interviewConfig]);
 
   useEffect(() => {
     throttledDispatchSetAIResponseRef.current = throttle((payload) => {
@@ -308,6 +404,8 @@ export default function InterviewPage() {
       return null;
     }
 
+    const SpeechSDK = await loadSpeechSDK();
+
     let audioConfig;
     try {
       audioConfig = SpeechSDK.AudioConfig.fromStreamInput(mediaStream);
@@ -341,13 +439,10 @@ export default function InterviewPage() {
         if (source === 'system') systemInterimTranscription.current = '';
         else micInterimTranscription.current = '';
         handleTranscriptionEvent(e.result.text, source);
-      } else if (e.result.reason === SpeechSDK.ResultReason.NoMatch) {
-        // console.log(`NOMATCH: Speech could not be recognized for ${source}.`);
       }
     };
 
     recognizer.canceled = (s, e) => {
-      console.log(`CANCELED: Reason=${e.reason} for ${source}`);
       if (e.reason === SpeechSDK.CancellationReason.Error) {
         console.error(`CANCELED: ErrorCode=${e.errorCode}`);
         console.error(`CANCELED: ErrorDetails=${e.errorDetails}`);
@@ -357,7 +452,6 @@ export default function InterviewPage() {
     };
 
     recognizer.sessionStopped = (s, e) => {
-      console.log(`Session stopped event for ${source}.`);
       stopRecording(source);
     };
 
@@ -480,6 +574,20 @@ export default function InterviewPage() {
     };
     const { temperature, maxTokens } = lengthSettings[currentConfig.responseLength || 'medium'];
 
+    // Resume-aware system prompt: grounds the model in the parsed resume plus
+    // the Interview Generator selections (company, role, types, difficulty).
+    // Falls back to company + role only when no resume is present.
+    const systemPrompt = buildInterviewSystemPrompt(
+      {
+        resume: resumeRef.current,
+        company: interviewConfigRef.current?.company,
+        role: interviewConfigRef.current?.role,
+        interviewTypes: interviewConfigRef.current?.interviewTypes,
+        difficulty: interviewConfigRef.current?.difficulty,
+      },
+      currentConfig.gptSystemPrompt
+    );
+
     setIsProcessing(true);
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     let streamedResponse = '';
@@ -500,7 +608,7 @@ export default function InterviewPage() {
         const model = openAI.getGenerativeModel({
           model: currentConfig.aiModel,
           generationConfig: { temperature, maxOutputTokens: maxTokens },
-          systemInstruction: { parts: [{ text: currentConfig.gptSystemPrompt }] }
+          systemInstruction: { parts: [{ text: systemPrompt }] }
         });
         const chat = model.startChat({
           history: conversationHistoryForAPI.map(msg => ({
@@ -520,7 +628,7 @@ export default function InterviewPage() {
         }
       } else {
         const messages = [
-          { role: 'system', content: currentConfig.gptSystemPrompt },
+          { role: 'system', content: systemPrompt },
           ...conversationHistoryForAPI,
           { role: 'user', content: text }
         ];
@@ -623,7 +731,7 @@ export default function InterviewPage() {
   const renderHistoryItem = (item, index) => {
     if (item.type !== 'response') return null;
     const Icon = SmartToyIcon;
-    const title = 'AI Assistant';
+    const title = 'InterviewIQ AI Coach';
     const avatarBgColor = theme.palette.secondary.light;
 
     return (
@@ -653,6 +761,7 @@ export default function InterviewPage() {
         secondaryAction={
           <Checkbox
             edge="end"
+            inputProps={{ 'aria-label': `Select question ${index + 1}` }}
             checked={selectedQuestions.includes(index)}
             onChange={() => {
               setSelectedQuestions(prev =>
@@ -722,7 +831,7 @@ export default function InterviewPage() {
               width: pipWindow.innerWidth,
               height: pipWindow.innerHeight
             }
-          }, '*');
+          }, window.location.origin);
         }
       }, 50);
 
@@ -759,7 +868,7 @@ export default function InterviewPage() {
                 isProcessing: isProcessing,
                 sortOrder: aiResponseSortOrder
               }
-            }, '*');
+            }, window.location.origin);
           }
         };
 
@@ -795,7 +904,7 @@ export default function InterviewPage() {
               isProcessing: isProcessing,
               sortOrder: aiResponseSortOrder
             }
-          }, '*');
+          }, window.location.origin);
         }
       };
       const pipCheckInterval = setInterval(() => {
@@ -819,7 +928,7 @@ export default function InterviewPage() {
         clearInterval(pipWindowRef.current._pipIntervalId);
       }
       if (documentPipWindowRef.current && typeof documentPipWindowRef.current.close === 'function') {
-        try { documentPipWindowRef.current.close(); } catch (e) { /*ignore*/ }
+        try { documentPipWindowRef.current.close(); } catch {}
       }
     };
   }, []);
@@ -843,25 +952,54 @@ export default function InterviewPage() {
             isProcessing: isProcessing,
             sortOrder: aiResponseSortOrder
           }
-        }, '*');
+        }, window.location.origin);
       } catch (e) {
         console.warn("Could not post message to PiP window:", e);
       }
     }
   }, [history, aiResponseFromStore, isPipWindowActive, aiResponseSortOrder, isProcessing]);
 
+  const questionHistoryItems = useMemo(
+    () => history.filter((item) => item.type === 'question').slice().reverse(),
+    [history]
+  );
+  const aiResponsesToDisplay = getAiResponsesToDisplay();
+
   return (
     <>
       <Head>
-        <title>Interview Copilot - Active Session</title>
+        <title>InterviewIQ AI — Active Practice Session</title>
       </Head>
       <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
         <AppBar position="static" color="default" elevation={1}>
           <Toolbar>
             <SmartToyIcon sx={{ mr: 2, color: 'primary.main' }} />
-            <Typography variant="h6" component="div" sx={{ flexGrow: 1, color: 'text.primary' }}>
-              Interview Copilot
+            <Typography variant="h6" component="h1" sx={{ flexGrow: 1, color: 'text.primary' }}>
+              InterviewIQ AI
             </Typography>
+            <Button
+              size="small"
+              startIcon={<ArrowBackRoundedIcon />}
+              onClick={() => router.push('/landing#mock-interview-generator')}
+              sx={{ mr: 1, color: 'text.secondary', display: { xs: 'none', sm: 'inline-flex' } }}
+            >
+              Interview Generator
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={isLoadingReport ? <CircularProgress size={15} color="inherit" /> : <AssessmentRoundedIcon />}
+              onClick={handleOpenReport}
+              disabled={isLoadingReport}
+              sx={{ mr: 1, whiteSpace: 'nowrap' }}
+            >
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                {isLoadingReport ? 'Loading Report...' : 'Finish Interview'}
+              </Box>
+              <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                {isLoadingReport ? 'Loading...' : 'Finish'}
+              </Box>
+            </Button>
             <Tooltip title="Settings">
               <IconButton color="primary" onClick={() => setSettingsOpen(true)} aria-label="settings">
                 <SettingsIcon />
@@ -870,7 +1008,24 @@ export default function InterviewPage() {
           </Toolbar>
         </AppBar>
 
-        <Container maxWidth="xl" sx={{ flexGrow: 1, py: 2, display: 'flex', flexDirection: 'column' }}>
+        <Container component="main" maxWidth="xl" sx={{ flexGrow: 1, py: 2, display: 'flex', flexDirection: 'column' }}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+            <FlowBreadcrumbs
+              items={[
+                { label: 'Home', href: '/landing' },
+                { label: 'Interview Generator', href: '/landing#mock-interview-generator' },
+                { label: 'Interview Workspace' },
+              ]}
+            />
+            <Button
+              size="small"
+              startIcon={<ArrowBackRoundedIcon />}
+              onClick={() => router.push('/landing#mock-interview-generator')}
+              sx={{ color: 'text.secondary', display: { xs: 'inline-flex', sm: 'none' }, fontSize: '0.68rem' }}
+            >
+              Generator
+            </Button>
+          </Stack>
           <Grid container spacing={2} sx={{ flexGrow: 1 }}>
             {/* Left Panel */}
             <Grid item xs={12} md={3} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -888,6 +1043,7 @@ export default function InterviewPage() {
                     rows={3}
                     variant="outlined"
                     value={transcriptionFromStore}
+                    inputProps={{ 'aria-label': 'Interviewer transcription' }}
                     onChange={(e) => handleManualInputChange(e.target.value, 'system')}
                     onKeyDown={(e) => handleKeyPress(e, 'system')}
                     placeholder="Interviewer's speech..."
@@ -907,7 +1063,7 @@ export default function InterviewPage() {
                       {isSystemAudioActive ? 'Recording system audio...' : 'Select "Chrome Tab" and check "Share audio" when prompted.'}
                     </Typography>
                     <Tooltip title="Clear System Transcription">
-                      <IconButton onClick={handleClearSystemTranscription}><DeleteSweepIcon /></IconButton>
+                      <IconButton aria-label="Clear system transcription" onClick={handleClearSystemTranscription}><DeleteSweepIcon /></IconButton>
                     </Tooltip>
                     {!systemAutoMode && (
                       <Button
@@ -943,7 +1099,14 @@ export default function InterviewPage() {
                 <CardContent sx={{ flexGrow: 1, overflow: 'hidden', p: 0 }}>
                   <ScrollToBottom className="scroll-to-bottom" followButtonClassName="hidden-follow-button">
                     <List dense sx={{ pt: 0, px: 1 }}>
-                      {history.filter(e => e.type === 'question').slice().reverse().map(renderQuestionHistoryItem)}
+                      {questionHistoryItems.map(renderQuestionHistoryItem)}
+                      {questionHistoryItems.length === 0 && (
+                        <ListItem sx={{ minHeight: 120, flexDirection: 'column', justifyContent: 'center', textAlign: 'center', color: 'text.secondary' }}>
+                          <PlaylistAddCheckIcon sx={{ mb: 1, color: 'primary.light' }} />
+                          <Typography variant="body2" fontWeight={600}>No questions captured yet</Typography>
+                          <Typography variant="caption" sx={{ mt: 0.5 }}>Recorded questions will appear here.</Typography>
+                        </ListItem>
+                      )}
                     </List>
                   </ScrollToBottom>
                 </CardContent>
@@ -954,17 +1117,17 @@ export default function InterviewPage() {
             <Grid item xs={12} md={6} sx={{ display: 'flex', flexDirection: 'column' }}>
               <Card sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
                 <CardHeader
-                  title="AI Assistant Log"
+                  title="AI Feedback Log"
                   avatar={<SmartToyIcon />}
                   action={
                     <>
                       <Tooltip title={isPipWindowActive ? "Close PiP Log" : "Open PiP Log"}>
-                        <IconButton onClick={togglePipWindow} size="small" color={isPipWindowActive ? "secondary" : "default"}>
+                        <IconButton aria-label={isPipWindowActive ? 'Close picture-in-picture feedback log' : 'Open picture-in-picture feedback log'} onClick={togglePipWindow} size="small" color={isPipWindowActive ? "secondary" : "default"}>
                           <PictureInPictureAltIcon />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title={aiResponseSortOrder === 'newestAtTop' ? "Sort: Newest at Bottom" : "Sort: Newest on Top"}>
-                        <IconButton onClick={handleSortOrderToggle} size="small">
+                        <IconButton aria-label={aiResponseSortOrder === 'newestAtTop' ? 'Sort feedback oldest first' : 'Sort feedback newest first'} onClick={handleSortOrderToggle} size="small">
                           {aiResponseSortOrder === 'newestAtTop' ? <ArrowDownwardIcon /> : <ArrowUpwardIcon />}
                         </IconButton>
                       </Tooltip>
@@ -986,8 +1149,15 @@ export default function InterviewPage() {
                     mode={autoScroll ? (aiResponseSortOrder === 'newestAtTop' ? "top" : "bottom") : undefined}
                     followButtonClassName="hidden-follow-button"
                   >
-                    <List sx={{ px: 2, py: 1 }}>
-                      {getAiResponsesToDisplay().map(renderHistoryItem)}
+                    <List aria-live="polite" sx={{ px: 2, py: 1 }}>
+                      {aiResponsesToDisplay.map(renderHistoryItem)}
+                      {aiResponsesToDisplay.length === 0 && !isProcessing && (
+                        <ListItem sx={{ minHeight: 180, flexDirection: 'column', justifyContent: 'center', textAlign: 'center', color: 'text.secondary' }}>
+                          <SmartToyIcon sx={{ mb: 1, color: 'primary.light' }} />
+                          <Typography variant="body2" fontWeight={600}>No AI feedback yet</Typography>
+                          <Typography variant="caption" sx={{ mt: 0.5 }}>Submit a question to begin the feedback session.</Typography>
+                        </ListItem>
+                      )}
                       {isProcessing && (
                         <ListItem sx={{ justifyContent: 'center', py: 2 }}>
                           <CircularProgress size={24} />
@@ -1016,6 +1186,7 @@ export default function InterviewPage() {
                     rows={8}
                     variant="outlined"
                     value={micTranscription}
+                    inputProps={{ 'aria-label': 'Candidate transcription' }}
                     onChange={(e) => handleManualInputChange(e.target.value, 'microphone')}
                     onKeyDown={(e) => handleKeyPress(e, 'microphone')}
                     placeholder="Your speech or manual input..."
@@ -1032,7 +1203,7 @@ export default function InterviewPage() {
                       {isMicrophoneActive ? 'Stop Mic' : 'Start Mic'}
                     </Button>
                     <Tooltip title="Clear Your Transcription">
-                      <IconButton onClick={handleClearMicTranscription}><DeleteSweepIcon /></IconButton>
+                      <IconButton aria-label="Clear candidate transcription" onClick={handleClearMicTranscription}><DeleteSweepIcon /></IconButton>
                     </Tooltip>
                     {isManualMode && (
                       <Button

@@ -1,15 +1,14 @@
-/* final/styles/globals.css */
 html,
 body {
   padding: 0;
   margin: 0;
-  font-family: "Roboto", "Helvetica", "Arial", sans-serif; /* Default font from theme */
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  height: 100%; /* Ensure html and body take full height */
+  height: 100%;
 }
 
-#__next { /* Next.js wrapper div */
+#__next {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -24,29 +23,26 @@ a {
   box-sizing: border-box;
 }
 
-/*
-  Any styles previously in Home.module.css that were specific to the interview page
-  should be reviewed. If they are general layout or component styles, they should ideally
-  be handled by the Material UI theme or inline sx props in interview.js.
-  If they are very specific and complex, they could remain in a module.css file imported
-  into interview.js, but the goal is to rely more on the MUI theme for consistency.
-*/
-
-/* Example: If you had specific code block styling in Home.module.css */
-/*
-.code-block {
-  background-color: #f5f5f5;
-  padding: 1em;
-  border-radius: 4px;
-  overflow-x: auto;
-  font-family: 'Courier New', Courier, monospace;
+html {
+  scroll-behavior: smooth;
 }
-.inline-code {
-  background-color: #e0e0e0;
-  padding: 0.2em 0.4em;
-  border-radius: 3px;
-  font-family: 'Courier New', Courier, monospace;
-}
-*/
-/* The above would now be handled by ReactMarkdown component's styling or hljs theme */
 
+:where(a, button, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid #A78BFA;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

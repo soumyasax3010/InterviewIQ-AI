@@ -11,6 +11,9 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
+  List,
+  ListItem,
+  ListItemText,
   ListSubheader,
   Typography,
   Box,
@@ -27,7 +30,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import SaveIcon from '@mui/icons-material/Save';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { getConfig, setConfig, builtInModelGroups } from '../utils/config'; // Import builtInModelGroups
+import { getConfig, setConfig, builtInModelGroups } from '../utils/config';
 
 export default function SettingsDialog({ open, onClose, onSave }) {
   const [settings, setSettings] = useState(getConfig());
@@ -117,7 +120,7 @@ export default function SettingsDialog({ open, onClose, onSave }) {
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid', borderColor: 'divider', pb: 1.5 }}>
-        Application Settings
+        InterviewIQ AI Settings
         <IconButton aria-label="close" onClick={onClose} size="small">
           <CloseIcon />
         </IconButton>
@@ -163,7 +166,7 @@ export default function SettingsDialog({ open, onClose, onSave }) {
         </FormControl>
         <TextField
           fullWidth margin="dense" name="gptSystemPrompt" label="AI System Prompt" multiline rows={3}
-          value={settings.gptSystemPrompt} onChange={handleChange} helperText="Instructions for the AI assistant." sx={{mt:2}}
+          value={settings.gptSystemPrompt} onChange={handleChange} helperText="Instructions for the InterviewIQ AI coach." sx={{mt:2}}
         />
         <FormControl fullWidth margin="dense" sx={{mt:2}}>
             <InputLabel id="response-length-label">AI Response Length</InputLabel>
@@ -198,7 +201,7 @@ export default function SettingsDialog({ open, onClose, onSave }) {
                 </Grid>
                 <Grid item xs={12} sm={1}>
                     <Tooltip title="Add Model">
-                        <IconButton color="primary" onClick={handleAddNewModel} disabled={!newModelName.trim() || !newModelId.trim()}>
+                        <IconButton aria-label="Add custom model" color="primary" onClick={handleAddNewModel} disabled={!newModelName.trim() || !newModelId.trim()}>
                             <AddCircleOutlineIcon />
                         </IconButton>
                     </Tooltip>
@@ -214,7 +217,7 @@ export default function SettingsDialog({ open, onClose, onSave }) {
                         key={index}
                         secondaryAction={
                             <Tooltip title="Remove Model">
-                            <IconButton edge="end" aria-label="delete" onClick={() => handleRemoveCustomModel(index)} size="small">
+                            <IconButton edge="end" aria-label={`Remove ${model.label}`} onClick={() => handleRemoveCustomModel(index)} size="small">
                                 <DeleteIcon fontSize="small"/>
                             </IconButton>
                             </Tooltip>

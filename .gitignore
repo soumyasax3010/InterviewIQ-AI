@@ -1,1 +1,44 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# Other build and test output
+dist/
+coverage/
+
+# Local environment files
+.env
+.env.local
+.env.production
+.env.development
+.env.test
+.env*.local
+
+# Operating system files
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temporary and backup files
+tmp/
+temp/
+/screenshots/
+*.tmp
+*.bak
+*.backup
+*.orig
+*.swp
+*.swo
+*~
+
+# Local tooling state
+.eslintcache
+.vercel/

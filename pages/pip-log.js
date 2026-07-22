@@ -1,13 +1,51 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Head from 'next/head';
 import { Box, Typography, List, ListItem, Paper, Avatar, CircularProgress } from '@mui/material';
 import { ThemeProvider, createTheme, styled } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import ReactMarkdown from 'react-markdown';
-import hljs from 'highlight.js';
+import hljs from 'highlight.js/lib/core';
+import javascript from 'highlight.js/lib/languages/javascript';
+import typescript from 'highlight.js/lib/languages/typescript';
+import python from 'highlight.js/lib/languages/python';
+import java from 'highlight.js/lib/languages/java';
+import bash from 'highlight.js/lib/languages/bash';
+import jsonLang from 'highlight.js/lib/languages/json';
+import sql from 'highlight.js/lib/languages/sql';
+import cpp from 'highlight.js/lib/languages/cpp';
+import csharp from 'highlight.js/lib/languages/csharp';
+import go from 'highlight.js/lib/languages/go';
+import xml from 'highlight.js/lib/languages/xml';
+import css from 'highlight.js/lib/languages/css';
+import yaml from 'highlight.js/lib/languages/yaml';
 import 'highlight.js/styles/atom-one-dark.css';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import dynamic from 'next/dynamic';
+
+// Register only the languages we highlight so the full highlight.js bundle is
+// never pulled into the PiP window.
+hljs.registerLanguage('javascript', javascript);
+hljs.registerLanguage('js', javascript);
+hljs.registerLanguage('typescript', typescript);
+hljs.registerLanguage('ts', typescript);
+hljs.registerLanguage('python', python);
+hljs.registerLanguage('py', python);
+hljs.registerLanguage('java', java);
+hljs.registerLanguage('bash', bash);
+hljs.registerLanguage('sh', bash);
+hljs.registerLanguage('shell', bash);
+hljs.registerLanguage('json', jsonLang);
+hljs.registerLanguage('sql', sql);
+hljs.registerLanguage('cpp', cpp);
+hljs.registerLanguage('c++', cpp);
+hljs.registerLanguage('csharp', csharp);
+hljs.registerLanguage('cs', csharp);
+hljs.registerLanguage('go', go);
+hljs.registerLanguage('xml', xml);
+hljs.registerLanguage('html', xml);
+hljs.registerLanguage('css', css);
+hljs.registerLanguage('yaml', yaml);
+hljs.registerLanguage('yml', yaml);
 
 
 const ScrollToBottom = dynamic(() => import('react-scroll-to-bottom'), {
@@ -17,7 +55,7 @@ const ScrollToBottom = dynamic(() => import('react-scroll-to-bottom'), {
 
 const pipTheme = createTheme({
 
-    palette: { mode: 'light', background: { paper: '#ffffff', default: '#f0f0f0', }, text: { primary: '#111111', secondary: '#555555', }, primary: { main: '#1976d2', contrastText: '#ffffff', }, secondary: { light: '#ff80ab', main: '#f50057', contrastText: '#fff' }, grey: { 400: '#bdbdbd', 500: '#9e9e9e' } }, typography: { fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif', body1: { fontSize: '13px', lineHeight: 1.5 }, body2: { fontSize: '12px', lineHeight: 1.45 }, caption: { fontSize: '11px' }, subtitle2: { fontSize: '13px', fontWeight: 'bold' }, }, components: { MuiPaper: { styleOverrides: { root: { padding: '6px 10px', marginBottom: '6px', borderRadius: '4px', boxShadow: '0 1px 2px rgba(0,0,0,0.1)', overflowWrap: 'break-word', } } }, MuiListItem: { styleOverrides: { root: { paddingTop: '3px', paddingBottom: '3px', alignItems: 'flex-start', } } }, MuiAvatar: { styleOverrides: { root: { width: 26, height: 26, marginRight: '8px', } } } }
+    palette: { mode: 'dark', background: { paper: '#18181B', default: '#09090B', }, text: { primary: '#FFFFFF', secondary: '#A1A1AA', }, primary: { main: '#7C3AED', light: '#A78BFA', contrastText: '#FFFFFF', }, secondary: { light: '#67E8F9', main: '#22D3EE', contrastText: '#09090B' }, grey: { 400: '#71717A', 500: '#52525B' } }, typography: { fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', body1: { fontSize: '13px', lineHeight: 1.5 }, body2: { fontSize: '12px', lineHeight: 1.45 }, caption: { fontSize: '11px' }, subtitle2: { fontSize: '13px', fontWeight: 'bold' }, }, components: { MuiPaper: { styleOverrides: { root: { padding: '6px 10px', marginBottom: '6px', borderRadius: '4px', boxShadow: '0 1px 2px rgba(0,0,0,0.3)', overflowWrap: 'break-word', } } }, MuiListItem: { styleOverrides: { root: { paddingTop: '3px', paddingBottom: '3px', alignItems: 'flex-start', } } }, MuiAvatar: { styleOverrides: { root: { width: 26, height: 26, marginRight: '8px', } } } }
 });
 
 
@@ -68,6 +106,7 @@ export default function PipLogPage() {
 
     useEffect(() => {
         const handleMessage = (event) => {
+            if (event.origin !== window.location.origin) return;
             const { type, payload } = event.data;
 
             if (type === 'AI_LOG_DATA') {
@@ -90,7 +129,7 @@ export default function PipLogPage() {
         const readyMessage = { type: window.opener ? 'PIP_WINDOW_READY' : 'PIP_IFRAME_READY' };
         const target = window.opener || window.parent;
         if (target && target !== window) {
-            target.postMessage(readyMessage, '*');
+            target.postMessage(readyMessage, window.location.origin);
         }
 
         return () => {
@@ -119,9 +158,15 @@ export default function PipLogPage() {
         <ThemeProvider theme={pipTheme}>
             <CssBaseline />
             <Head>
-                <title>AI Log</title>
+                <title>InterviewIQ AI — Feedback Log</title>
             </Head>
-            <RootBox ref={rootBoxRef}>
+            <RootBox component="main" ref={rootBoxRef}>
+                <Typography
+                    component="h1"
+                    sx={{ position: 'absolute', width: 1, height: 1, p: 0, m: -1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}
+                >
+                    InterviewIQ AI Feedback Log
+                </Typography>
                 <ScrollToBottom
                     className="pip-scroll-to-bottom"
                     mode={sortOrder === 'newestAtTop' ? "top" : "bottom"}
@@ -136,7 +181,7 @@ export default function PipLogPage() {
                                 </Avatar>
                                 <Paper variant="outlined" sx={{ p: 0.75, flexGrow: 1, bgcolor: theme.palette.background.paper, borderColor: theme.palette.divider, minHeight: '28px', }} >
                                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.1 }}>
-                                        <Typography variant="subtitle2" color="text.primary">AI Assistant</Typography>
+                                        <Typography variant="subtitle2" color="text.primary">InterviewIQ AI Coach</Typography>
                                         {item.timestamp !== 'Streaming...' && <Typography variant="caption" color="text.secondary">{item.timestamp}</Typography>}
                                     </Box>
                                     {formatAndDisplayResponse(item.text)}
@@ -154,7 +199,6 @@ export default function PipLogPage() {
                     height: 100%;
                     overflow: hidden;
                 }
-                /* <<< CHANGED: Revert scroll container to absolute positioning */
                 .pip-scroll-to-bottom {
                     position: absolute;
                     top: 0;

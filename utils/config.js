@@ -21,6 +21,16 @@ export const builtInModelGroups = [
   }
 ];
 
+const CONFIG_STORAGE_KEY = 'interviewIqAiConfig';
+const PREVIOUS_BRAND_CONFIG_STORAGE_KEY = [
+  'ace',
+  'InterviewConfig'
+].join('');
+const LEGACY_CONFIG_STORAGE_KEY = [
+  'interview',
+  'CopilotConfig'
+].join('');
+
 
 const defaultConfig = {
   openaiKey: '',
@@ -28,7 +38,7 @@ const defaultConfig = {
   aiModel: 'gpt-3.5-turbo', // Default to a common one
   silenceTimerDuration: 1.2, 
   responseLength: 'medium',
-  gptSystemPrompt: `You are an AI interview assistant. Your role is to:
+  gptSystemPrompt: `You are InterviewIQ AI, an AI interview preparation platform. Your role is to:
 - Highlight key points in responses
 - Suggest related technical concepts to explore
 - Maintain professional tone`,
@@ -42,7 +52,7 @@ const defaultConfig = {
 
 export function getConfig() {
   if (typeof window !== 'undefined') {
-    const storedConfig = localStorage.getItem('interviewCopilotConfig');
+    const storedConfig = localStorage.getItem(CONFIG_STORAGE_KEY) || localStorage.getItem(PREVIOUS_BRAND_CONFIG_STORAGE_KEY) || localStorage.getItem(LEGACY_CONFIG_STORAGE_KEY);
     let parsed = storedConfig ? JSON.parse(storedConfig) : {};
     
     // Migrate old config format for aiModel if gptModel exists
@@ -67,6 +77,6 @@ export function setConfig(config) {
         ...config,
         customModels: Array.isArray(config.customModels) ? config.customModels : []
     };
-    localStorage.setItem('interviewCopilotConfig', JSON.stringify(configToSave));
+    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(configToSave));
   }
 }

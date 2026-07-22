@@ -1,12 +1,13 @@
 {
-  "name": "latest",
+  "name": "interviewiq-ai",
   "version": "0.1.0",
+  "description": "InterviewIQ AI is an AI-powered interview preparation platform for realistic technical mock interviews and personalized performance insights.",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint ."
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -16,16 +17,27 @@
     "@mui/material": "^6.4.1",
     "@reduxjs/toolkit": "^2.5.1",
     "highlight.js": "^11.11.1",
-    "html2canvas": "^1.4.1",
     "lodash.throttle": "^4.1.1",
+    "mammoth": "^1.12.0",
     "microsoft-cognitiveservices-speech-sdk": "^1.42.0",
-    "next": "15.1.6",
+    "next": "15.5.21",
     "openai": "^4.80.1",
+    "pdfjs-dist": "^6.1.200",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^9.0.3",
     "react-redux": "^9.2.0",
     "react-scroll-to-bottom": "^4.2.0",
-    "react-syntax-highlighter": "^15.6.1"
+    "recharts": "^3.10.0"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^15.5.21"
+  },
+  "overrides": {
+    "postcss": "^8.5.10",
+    "microsoft-cognitiveservices-speech-sdk": {
+      "uuid": "^11.1.1"
+    }
   }
 }
