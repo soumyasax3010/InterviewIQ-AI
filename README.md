@@ -1,128 +1,65 @@
-# InterviewIQ AI 🚀
+# InterviewIQ AI
 
-## AI Interview Preparation That Feels Real.
+InterviewIQ helps candidates review a résumé against job requirements, then practise technical and behavioral interview questions. The Next.js Pages Router app includes the separate SecureHire AI recruiter sign-in.
 
-InterviewIQ AI is an AI-powered interview preparation platform that helps software engineers prepare for technical interviews using realistic AI mock interviews, resume analysis, company-specific question generation, and personalized performance insights.
+## Run locally
 
-## Features ✨
+Use Node.js 22.13+ on the 22.x line, or Node.js 24+, and npm.
 
-  - 📄 **Resume Analysis**: Upload a PDF or DOCX resume and get an instant, offline ATS breakdown — parsed skills, technologies, work experience, projects, education, certifications, and a transparent resume score. Your file never leaves the browser.
-  - 🧠 **Resume-Aware Interviews**: The parsed resume flows straight into the interview prompt, so the AI asks questions grounded in your real projects, technologies, and experience. Falls back to company + role based questions when no resume is uploaded.
-  - 🎙️ **Real-time Transcription**: High-accuracy voice-to-text for both the interviewer and candidate using Azure Cognitive Services.
-  - 🤖 **AI-Powered Insights**: Get intelligent suggestions with conversational context awareness, powered by leading models from OpenAI and Google.
-  - 🏢 **Company-Specific Interview Generator**: Tailor a mock interview by target company, role, experience, and interview type (DSA, System Design, Behavioral, OOP, DBMS, OS, Networking, HR).
-  - 🖼️ **Picture-in-Picture (PiP) Mode**: Keep an eye on the AI feedback log in a separate, floating window so you can focus on the interview.
-  - 💻 **Code Formatting**: Clear syntax highlighting for technical discussions makes code easy to read and understand.
-  - 📊 **Report & Dashboard**: Review a scored interview report with question-by-question feedback, then track performance trends and skill growth on the analytics dashboard.
-  - 🔄 **Latest AI Models**: Support for the newest models, including **Gemini 2.5 Pro** and **Gemini 2.5 Flash**, plus user-added custom models.
-  - 📚 **Question History**: Combine multiple questions from the history to ask the AI for a comprehensive analysis.
-  - ⏱️ **Silence Detection**: Automatically submits recognized speech after a configurable period of silence for a smoother workflow.
-  - ⚙️ **Highly Configurable**: Tailor AI models, API keys, response length, and system prompts to your exact needs.
+```bash
+npm ci
+npm run dev -- -p 3001 -H localhost
+```
 
-## Technologies Used 🛠️
+Open [localhost:3001/landing](http://localhost:3001/landing). For a local production run, stop the development server first.
 
-  - **Frontend**: Next.js, React, Redux Toolkit, Material-UI
-  - **AI Services**: OpenAI GPT, Google Gemini, Azure Cognitive Services (Speech)
-  - **Resume Parsing**: pdfjs-dist (PDF), mammoth (DOCX) — fully client-side
-  - **Other Libraries**: React Markdown, Highlight.js, Recharts, Microsoft Cognitive Services Speech SDK
+```bash
+npm run build
+npm start -- -p 3001 -H localhost
+```
 
-## Getting Started 🚀
+The build command is `next build` and the start command is `next start`. No environment variables are required for the public sample or browser-only Story Bank.
 
-### Prerequisites
+## Try the demo
 
-  - Node.js (v18+)
-  - npm (v9+)
-  - **OpenAI API key**: Get your key from [OpenAI](https://platform.openai.com/docs/overview).
-  - **Gemini API key**: Get your key from [Google AI Studio](https://aistudio.google.com/app/apikey).
-  - **Azure Speech Service key**: Get a free trial key from [Microsoft Azure](https://azure.microsoft.com/en-us/pricing/purchase-options/azure-account).
+1. Click **Try a sample** to review a fictional internship résumé and a concrete suggestion for improving one bullet.
+2. Open **See job matches**. React has a verified résumé quote. Kubernetes shows **No evidence found**.
+3. Click **Practise this requirement**, then **Show example retry** to compare two fictional answers. The sample also includes a read-only STAR story. It needs no account, microphone, API key, upload, or live AI call.
+4. To try the real candidate tools with fictional data, upload [the internship PDF](tests/fixtures/fictional-internship-resume.pdf), click **Analyze résumé**, then upload a TXT job description containing:
 
-> Credentials are entered in the in-app Settings dialog and stored only in your browser's localStorage. No environment variables or server-side keys are required.
+   ```text
+   Requirements
+   - Experience with React.
+   - Experience with Kubernetes.
+   ```
 
-### Installation
+5. Open focused practice and submit an answer. A configured provider can return one strength, one improvement, and a quote checked against the submitted answer. You can retry the same question once. If feedback is unavailable, you can request feedback again without consuming the answer retry.
+6. Choose **Save as STAR story** beside either answer. Add a title and fill in only the Situation, Task, Action, and Result you can substantiate. The original answer is copied verbatim into editable notes. Open **Story Bank** to create, open, edit, practise, or delete stories.
 
-1.  **Clone the repository**
+The regular interview is available through **Interview setup → Start interview**. It does not require a résumé or a story.
 
-    ```bash
-    git clone https://github.com/hariiprasad/interviewiq-ai.git
-    cd interviewiq-ai
-    ```
+## Local data and provider settings
 
-2.  **Install dependencies**
+- Story Bank entries are stored in `localStorage` for this browser and origin. They are not synced, and clearing site data removes them. A different browser profile, hostname, or port has its own Story Bank. The fictional example never writes to it.
+- The app parses candidate PDF and DOCX files in the browser. PDF extraction uses a version-matched PDF.js worker from cdnjs. Uploading and matching do not send the document to AI. A regular AI interview can send a condensed résumé brief to the chosen provider. Focused feedback sends the submitted answer and opening-question context. Practising a saved STAR story does not send the saved story or its title.
+- For live practice, open **Settings** in the interview, choose an OpenAI or Gemini model, and enter the corresponding key. Azure Speech credentials and region are only needed for live transcription. The settings are saved in browser storage. Keep real keys and private documents out of Git.
 
-    ```bash
-    npm install
-    ```
+## SecureHire AI recruiter sign-in
 
-3.  **Run the development server**
+Create a GitHub OAuth App with homepage `http://localhost:3001` and callback `http://localhost:3001/api/auth/callback/github`. Copy `.env.example` to the ignored `.env.local` and fill in the OAuth credentials, a generated `NEXTAUTH_SECRET`, and comma-separated numeric GitHub account IDs for the recruiter allowlist. Open `/recruiter` after starting the server. Both the page and the recruiter API check access on the server. Recruiter uploads and database storage are outside this release.
 
-    ```bash
-    npm run dev
-    ```
+## Verification
 
-4.  **Access the application**
-    Open your browser to `http://localhost:3000`
+```bash
+npm test
+npm run lint
+npm run build
+npm audit --omit=dev
+git diff --check
+```
 
-## Configuration ⚙️
+The tests cover source-grounded résumé dates, the requirement matcher, focused feedback quote verification, the fictional sample, Story Bank storage, and recruiter authorization. The release was checked in local Chrome with fictional data: PDF upload on the upgraded worker, React and Kubernetes match results, saving a focused answer verbatim, refreshing and editing a story, practising and deleting it, mobile layout, and the regular interview route. Signed-out recruiter requests were also checked. No live external AI response was verified for this release.
 
-1.  Open the **Settings** dialog (⚙️ icon in the header).
-2.  Enter your API credentials:
-      - OpenAI API Key (for OpenAI models)
-      - Gemini API Key (for Gemini models)
-      - Azure Speech Service Key
-      - Azure Region
-3.  Configure your preferences:
-      - AI Model (choose from built-in OpenAI or Gemini models, or add a custom model ID)
-      - AI System Prompt
-      - Auto-Submit & Manual modes
-      - AI Response Length (concise, medium, lengthy)
-      - Silence Timer Duration
+## License
 
-## Usage 🖥️
-
-### End-to-end flow
-
-1.  **Landing** — start at the Resume Analysis section.
-2.  **Resume Analysis** — upload a PDF/DOCX resume and analyze it offline. The parsed candidate data is stored in Redux.
-3.  **Interview Generator** — pick target company, role, experience, and interview types, then generate the interview. Selections are saved to Redux.
-4.  **Interview** — start the session. The AI uses your resume + generator selections to ask resume-specific questions and coach your answers.
-5.  **Report** — finish the interview to view a scored report with question-by-question feedback.
-6.  **Dashboard** — track performance trends, skill growth, and personalized insights.
-
-### Interview workspace panels
-
-1.  **System Audio Panel (Left)** — capture the interviewer's audio (share a Chrome tab with audio), view/edit the transcription, and combine questions from history.
-2.  **AI Feedback Log (Center)** — view real-time AI responses with code formatting, browse previous responses, toggle auto-scroll, and open the PiP window.
-3.  **Your Mic Panel (Right)** — capture your microphone, toggle manual input mode, and submit your responses to the AI.
-
-## Troubleshooting 🛠️
-
-**Common Issues:**
-
-1.  **Audio Permissions**: Ensure your browser has microphone access. If permissions were denied, refresh the page and allow access when prompted.
-2.  **API Errors**:
-      - Double-check that your API keys in settings are correct.
-      - Verify your internet connection.
-      - Ensure the correct API key is provided for the selected AI model (e.g., Gemini key for Gemini models).
-3.  **Transcription Issues**: For best results, speak clearly with minimal background noise and verify your Azure Speech Service subscription is active.
-4.  **Resume Parsing**: Only text-based PDF and DOCX files are supported. Scanned image PDFs cannot be parsed; upload a text-based file instead.
-
-## Contributing 🤝
-
-We welcome contributions! Please follow these steps:
-
-1.  Fork the repository.
-2.  Create your feature branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the branch (`git push origin feature/AmazingFeature`).
-5.  Open a Pull Request.
-
-## License 📄
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
-## Acknowledgments 🙏
-
-  - OpenAI for their GPT models.
-  - Google for the Gemini models.
-  - Microsoft Azure for Cognitive Services.
-  - The Material-UI team and the broader React community for their fantastic tools.
+MIT. See [LICENSE](LICENSE).

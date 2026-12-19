@@ -83,11 +83,13 @@ import OpenAI from 'openai';
 import ReactMarkdown from 'react-markdown';
 // Local Imports
 import FlowBreadcrumbs from '../components/FlowBreadcrumbs';
+import FocusedPractice from '../components/FocusedPractice';
 import { setAIResponse } from '../redux/aiResponseSlice';
 import { addToHistory } from '../redux/historySlice';
 import { clearTranscription, setTranscription } from '../redux/transcriptionSlice';
 import { getConfig } from '../utils/config';
 import { buildInterviewSystemPrompt } from '../utils/interviewPrompt';
+import { requestPracticeFeedback } from '../utils/practiceFeedback.mjs';
 
 // Register only the languages we actually highlight so the full highlight.js
 // bundle (190+ languages) is never pulled into the client.
@@ -160,6 +162,7 @@ export default function InterviewPage() {
   const history = useSelector(state => state.history);
   const resume = useSelector(state => state.resume);
   const interviewConfig = useSelector(state => state.interviewConfig);
+  const requirementFocus = interviewConfig?.storyFocus || interviewConfig?.requirementFocus;
   const theme = useTheme();
 
   const [appConfig, setAppConfig] = useState(getConfig());
@@ -676,6 +679,12 @@ export default function InterviewPage() {
     }
   };
 
+  function getFocusedFeedback(answer) {
+    if (!openAI || isAILoading || !requirementFocus) return null;
+    const prompt = buildInterviewSystemPrompt({ ...interviewConfig, focusedOpeningAnswer: true });
+    return requestPracticeFeedback(openAI, appConfig.aiModel, prompt, requirementFocus, answer);
+  }
+
   const formatAndDisplayResponse = useCallback((response) => {
     if (!response) return null;
     return (
@@ -985,7 +994,7 @@ export default function InterviewPage() {
             >
               Interview Generator
             </Button>
-            <Button
+            {!requirementFocus && <Button
               size="small"
               variant="contained"
               startIcon={isLoadingReport ? <CircularProgress size={15} color="inherit" /> : <AssessmentRoundedIcon />}
@@ -999,7 +1008,7 @@ export default function InterviewPage() {
               <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
                 {isLoadingReport ? 'Loading...' : 'Finish'}
               </Box>
-            </Button>
+            </Button>}
             <Tooltip title="Settings">
               <IconButton color="primary" onClick={() => setSettingsOpen(true)} aria-label="settings">
                 <SettingsIcon />
@@ -1026,6 +1035,14 @@ export default function InterviewPage() {
               Generator
             </Button>
           </Stack>
+          {requirementFocus ? (
+            <FocusedPractice
+              focus={requirementFocus}
+              providerReady={Boolean(openAI) && !isAILoading}
+              onSettings={() => setSettingsOpen(true)}
+              getFeedback={getFocusedFeedback}
+            />
+          ) : (
           <Grid container spacing={2} sx={{ flexGrow: 1 }}>
             {/* Left Panel */}
             <Grid item xs={12} md={3} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -1221,6 +1238,7 @@ export default function InterviewPage() {
               </Card>
             </Grid>
           </Grid>
+          )}
         </Container>
 
         <SettingsDialog

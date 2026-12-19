@@ -66,35 +66,22 @@ const ACTION_VERBS = [
   'championed', 'overhauled', 'crafted', 'authored', 'standardized',
 ];
 
-const DEGREE_KEYWORDS = [
-  'phd', 'ph.d', 'doctorate', 'master', 'm.s.', 'ms', 'm.sc', 'm.tech', 'mtech',
-  'm.e.', 'meng', 'mba', 'bachelor', 'b.s.', 'bs', 'b.sc', 'b.tech', 'btech',
-  'b.e.', 'beng', 'bca', 'mca', 'associate', 'diploma',
-];
-
-// Lines that should never be treated as a person's name.
-const NAME_BLOCKLIST = [
-  'resume', 'curriculum vitae', 'cv', 'profile', 'portfolio',
-  'email', 'phone', 'address', 'linkedin', 'github',
-];
-
 const SECTION_ALIASES = {
   experience: ['experience', 'work experience', 'professional experience', 'employment', 'employment history', 'work history', 'career', 'career history', 'work'],
   education: ['education', 'education & training', 'academic', 'academics', 'academic background'],
   skills: ['skills', 'technical skills', 'core skills', 'key skills', 'technologies', 'technical expertise', 'tech stack', 'skill set', 'competencies'],
   projects: ['projects', 'personal projects', 'academic projects', 'notable projects', 'key projects', 'project experience'],
   certifications: ['certifications', 'certificates', 'certification', 'license', 'licenses', 'courses', 'training & certifications', 'professional development'],
+  other: ['awards', 'publications', 'languages', 'references', 'interests', 'volunteering', 'activities', 'contact'],
   summary: ['summary', 'professional summary', 'objective', 'career objective', 'profile', 'professional profile', 'about me', 'about'],
 };
 
 const BULLET_PREFIXES = ['-', '•', '*', '–', '—', '►', '▪', '◦', '•'];
 
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
-const LINKEDIN_RE = /linkedin\.com\/(?:in\/|pub\/|profile\/)?[A-Za-z0-9_%\-]+/i;
-const GITHUB_RE = /github\.com\/[A-Za-z0-9_%\-]+/i;
-const URL_RE = /https?:\/\/(?!([a-z0-9-]*\.)?(?:linkedin|github|gitlab|twitter|x|facebook|instagram|medium|leetcode)\.com)[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s)]*)?/i;
-const YEAR_RE = /\b(19\d{2}|20\d{2})\b/g;
-const EXPLICIT_YEARS_RE = /(\d{1,2})\+?\s+years?(?:\s+of\s+(?:professional\s+)?(?:experience|exp))?/i;
+const LINKEDIN_RE = /(?<![\w./-])(?:https?:\/\/)?(?:www\.)?linkedin\.com\/(?:in|pub|profile)\/[A-Za-z0-9_%/-]+/gi;
+const GITHUB_RE = /(?<![\w./-])(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_.-]+)*/gi;
+const URL_RE = /https?:\/\/[^\s<>()]+/i;
 
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -110,73 +97,34 @@ function uniq(arr) {
   return [...new Set(arr.filter(Boolean))];
 }
 
-function normalizeName(raw) {
-  return raw.replace(/\s+/g, ' ').trim();
-}
-
-function looksLikeName(line) {
-  const cleaned = line.replace(/[^A-Za-z .'-]/g, '').trim();
-  if (!cleaned) return false;
-  if (cleaned.length < 4 || cleaned.length > 45) return false;
-  const words = cleaned.split(/\s+/);
-  if (words.length < 2 || words.length > 4) return false;
-  if (words.length > 1 && words.every((w) => w.length === 1)) return false;
-  // Each word should be mostly alphabetic.
-  return words.every((w) => /^[A-Za-z.'-]+$/.test(w));
-}
-
 function extractContact(text) {
-  const emailMatch = text.match(EMAIL_RE);
-  const email = emailMatch ? emailMatch[0].toLowerCase() : '';
+  const singleMatch = (regex, valid = () => true) => {
+    const matches = uniq([...text.matchAll(regex)].map(([value]) => value).filter(valid));
+    return matches.length === 1 ? matches[0] : '';
+  };
 
-  const linkedinMatch = text.match(LINKEDIN_RE);
-  const linkedin = linkedinMatch ? `https://${linkedinMatch[0].toLowerCase()}` : '';
-
-  const githubMatch = text.match(GITHUB_RE);
-  const github = githubMatch ? `https://${githubMatch[0].toLowerCase()}` : '';
-
-  const urlMatch = text.match(URL_RE);
-  const portfolio = urlMatch ? urlMatch[0] : '';
-
-  // Phone: candidate substrings with separators; validate digit count.
-  let phone = '';
-  const phoneCandidates = text.match(/(\+?\d[\d\s().-]{8,}\d)/g) || [];
-  for (const candidate of phoneCandidates) {
-    const digits = candidate.replace(/\D/g, '');
-    if (digits.length < 10 || digits.length > 15) continue;
-    // Avoid matching 4-digit years embedded in text.
-    if (/^(19|20)/.test(digits) && digits.length === 4) continue;
-    phone = candidate.trim();
-    break;
-  }
-
-  return { email, phone, linkedin, github, portfolio };
+  return {
+    email: singleMatch(new RegExp(EMAIL_RE.source, 'g')),
+    phone: singleMatch(/(?<![\w./-])\+?\d[\d(). \t-]{8,}\d(?![\w./-])/g,
+      (value) => /^\d{10,15}$/.test(value.replace(/\D/g, ''))),
+    linkedin: singleMatch(LINKEDIN_RE),
+    github: singleMatch(GITHUB_RE),
+    portfolio: singleMatch(/(?<=^(?:portfolio|website):[ \t]*)(https?:\/\/[^\s]+)[ \t]*$/gim).trim(),
+  };
 }
 
-function extractName(text, contact) {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  for (let i = 0; i < Math.min(lines.length, 8); i++) {
-    const line = lines[i];
-    const lower = line.toLowerCase();
-    if (NAME_BLOCKLIST.some((term) => lower.includes(term))) continue;
-    if (EMAIL_RE.test(line)) continue;
-    if (line.match(/https?:\/\//i)) continue;
-    if (line.match(/\d{3,}/)) continue; // phone/date heavy
-    if (looksLikeName(line)) return normalizeName(line.replace(/[^A-Za-z .'-]/g, ''));
-  }
-  // Fallback: derive from email local part.
-  if (contact.email) {
-    const local = contact.email.split('@')[0];
-    const cleaned = local
-      .replace(/[._\d]+/g, ' ')
-      .replace(/\b(admin|info|contact|resume|cv)\b/gi, '')
-      .trim();
-    if (cleaned && /^[A-Za-z .'-]+$/.test(cleaned)) {
-      const name = cleaned.split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-      if (name.length >= 4 && name.length <= 45) return name;
-    }
-  }
-  return 'Candidate';
+function extractName(preamble) {
+  const lines = preamble.filter(Boolean);
+  const header = lines.find((line) => !/^(?:résumé|resume|curriculum vitae|cv)$/i.test(line));
+  if (!header) return '';
+
+  const labeled = header.match(/^(?:full )?name:\s*(.+)$/i);
+  if (labeled) return labeled[1];
+  if (!lines.slice(1, 5).some((line) => EMAIL_RE.test(line))) return '';
+  if (/\b(?:engineer|developer|designer|student|intern|analyst|manager|specialist|consultant|experience)\b/i.test(header)) return '';
+  return /^[\p{L}\p{M}.'’\-]+(?:[ \t]+[\p{L}\p{M}.'’\-]+){1,4}$/u.test(header)
+    ? header.replace(/[ \t]+/g, ' ')
+    : '';
 }
 
 const LABEL_MAP = {
@@ -258,47 +206,24 @@ function categorizeSkills(text) {
   return { ...labeled, technologies, skills };
 }
 
-// Split text into { heading, lines } blocks based on detected headings.
 function getSectionMap(text) {
-  const lines = text.split(/\r?\n/);
-  const sections = {};
-  let currentKey = null;
-  let buffer = [];
+  const sections = { preamble: [] };
+  let key = 'preamble';
 
-  const flush = () => {
-    if (currentKey) sections[currentKey] = (sections[currentKey] || []).concat(buffer);
-    buffer = [];
-  };
-
-  for (const raw of lines) {
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) {
-      if (currentKey) buffer.push('');
-      continue;
-    }
-    const normalized = line.replace(/[:\-–—]+$/, '').trim().toLowerCase();
-    let matchedKey = null;
-    for (const [key, aliases] of Object.entries(SECTION_ALIASES)) {
-      for (const alias of aliases) {
-        if (normalized === alias || normalized.startsWith(alias + ' ') || normalized.startsWith(alias + ':')) {
-          // Heading lines are short and not full sentences.
-          if (normalized.length <= 45 && !normalized.match(/[.?!]/)) {
-            matchedKey = key;
-            break;
-          }
-        }
-      }
-      if (matchedKey) break;
-    }
-    if (matchedKey) {
-      flush();
-      currentKey = matchedKey;
-      buffer = [];
-    } else if (currentKey) {
-      buffer.push(line);
+    const [, heading, inline = ''] = line.match(/^([^:]+):\s*(.*)$/) || [];
+    const label = (heading || line).replace(/[\s\-–—]+$/, '').toLowerCase();
+    const section = Object.entries(SECTION_ALIASES).find(([, aliases]) => aliases.includes(label));
+
+    if (section) {
+      key = section[0];
+      sections[key] ??= [];
+      if (inline) sections[key].push(inline);
+    } else {
+      sections[key].push(line);
     }
   }
-  flush();
   return sections;
 }
 
@@ -329,155 +254,54 @@ function cleanBullet(line) {
     .trim();
 }
 
-function extractDateRange(text) {
-  const months = 'jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec';
-  const rangeRe = new RegExp(
-    `(?:(${months})[a-z]*\\.?\\s+)?(19\\d{2}|20\\d{2}|present|current|now)[\\s\\-–—to]*(?:(${months})[a-z]*\\.?\\s+)?(19\\d{2}|20\\d{2}|present|current|now)?`,
-    'i'
-  );
-  const m = text.match(rangeRe);
-  if (!m) return null;
-  const toYear = (val) => {
-    if (!val) return null;
-    if (/^(present|current|now)$/i.test(val)) return new Date().getFullYear();
-    return parseInt(val, 10);
-  };
-  const start = toYear(m[2]);
-  const end = toYear(m[4] || m[2]);
-  if (start == null) return null;
-  return { start, end: end || start, raw: m[0].trim() };
+// Keep dates and other details in their original position. A block may span
+// multiple jobs if the extracted text has no blank line between them.
+function extractExperience(lines) {
+  return splitIntoBlocks(lines).map(([header, ...details]) => ({
+    header,
+    details,
+    bullets: details.filter(isBullet).map(cleanBullet).filter(Boolean),
+    summary: [header, ...details].join(' '),
+  }));
 }
 
-function extractExperience(experienceLines) {
-  if (!experienceLines?.length) return [];
-  const blocks = splitIntoBlocks(experienceLines);
-  return blocks.map((block) => {
-    const header = block[0] || '';
-    const rest = block.slice(1);
-    const bullets = rest.filter(isBullet).map(cleanBullet).filter(Boolean);
-    const date = extractDateRange(header) || extractDateRange(rest.join(' '));
-    // Split "Role | Company" or "Role at Company" or "Role, Company".
-    let role = header;
-    let company = '';
-    const splitMatch = header.split(/\s+[|·•at@]+\s+|,\s+/);
-    if (splitMatch.length >= 2) {
-      role = splitMatch[0].replace(/[-–—].*$/, '').trim();
-      company = splitMatch.slice(1).join(' ').replace(extractDateRange(header)?.raw || '', '').replace(/[|\-–—].*$/, '').trim();
-    }
-    return {
-      role: role.replace(date?.raw || '', '').trim() || header.replace(date?.raw || '', '').trim(),
-      company: company.replace(date?.raw || '', '').trim(),
-      duration: date?.raw || '',
-      startYear: date?.start || null,
-      endYear: date?.end || null,
-      bullets,
-      summary: block.join(' ').trim(),
-    };
-  }).filter((e) => e.role || e.company || e.bullets.length);
-}
+const CAREER_SPAN = /\d{1,2}(?:\.\d+)?\+?\s+years?(?:\s+(?:and\s+)?\d{1,2}\s+months?)?|\d{1,2}\s+months?/i.source;
+const TOTAL_LABEL = /^(?:(?:total|overall|career-wide)\s+(?:(?:professional|work|career)\s+)?experience|experience\s+total|years of experience)\s*:\s*/i;
+const LABELED_TOTAL = new RegExp('^(?:' + CAREER_SPAN + ')(?:\\s+of\\s+(?:(?:professional|work|career)\\s+)?experience)?[.!]?$', 'i');
+const SUMMARY_TOTAL = new RegExp('^(?:(?:I have|with)\\s+)?(?:' + CAREER_SPAN + ')\\s+of\\s+(?:(?:total|overall)\\s+)?(?:(?:professional|work|career)\\s+)?experience[.!]?$', 'i');
+const TOTAL_AMOUNT = new RegExp('^(?:' + CAREER_SPAN + ')', 'i');
 
-function estimateYearsOfExperience(text, experience) {
-  const explicit = text.match(EXPLICIT_YEARS_RE);
-  if (explicit) return parseInt(explicit[1], 10);
+function extractExperienceTotal(sections) {
+  const overview = [...sections.preamble, ...(sections.summary || [])];
+  const candidates = [
+    ...overview.filter((line) => SUMMARY_TOTAL.test(line)),
+    ...[...overview, ...(sections.experience || [])]
+      .filter((line) => TOTAL_LABEL.test(line))
+      .map((line) => line.replace(TOTAL_LABEL, ''))
+      .filter((line) => LABELED_TOTAL.test(line)),
+  ];
+  const claims = new Map();
 
-  // Sum durations from parsed experience entries (do not double-count overlapping years).
-  if (experience.length) {
-    const ranges = experience
-      .map((e) => (e.startYear && e.endYear ? [e.startYear, e.endYear] : null))
-      .filter(Boolean);
-    if (ranges.length) {
-      const union = [];
-      for (const [s, e] of ranges.sort((a, b) => a[0] - b[0])) {
-        const last = union[union.length - 1];
-        if (last && s <= last[1]) last[1] = Math.max(last[1], e);
-        else union.push([s, e]);
-      }
-      const total = union.reduce((acc, [s, e]) => acc + Math.max(0, e - s), 0);
-      if (total > 0) return Math.min(40, total);
-    }
+  for (const text of candidates) {
+    const [amount] = text.replace(/^(?:I have|with)\s+/i, '').match(TOTAL_AMOUNT);
+    const [, count, plus, unit, extraMonths] = amount.match(/(\d+(?:\.\d+)?)(\+?)\s+(years?|months?)(?:\s+(?:and\s+)?(\d+)\s+months?)?/i);
+    const months = /^year/i.test(unit) ? Number(count) * 12 + Number(extraMonths || 0) : Number(count);
+    const key = String(months) + plus;
+    if (!claims.has(key)) claims.set(key, { text, years: months / 12 });
   }
 
-  // Fallback: span between earliest and latest 4-digit year in the text.
-  const years = [...text.matchAll(YEAR_RE)].map((m) => parseInt(m[1], 10));
-  const currentYear = new Date().getFullYear();
-  const valid = years.filter((y) => y >= 1980 && y <= currentYear);
-  if (valid.length >= 2) {
-    const span = Math.max(valid) - Math.min(valid);
-    if (span > 0) return Math.min(40, span);
-  }
-  if (experience.length) return Math.min(40, experience.length);
-  return 0;
+  return claims.size === 1 ? claims.values().next().value : null;
 }
 
-function extractEducation(educationLines) {
-  if (!educationLines?.length) return [];
-  const blocks = splitIntoBlocks(educationLines);
-  return blocks.map((block) => {
-    const text = block.join(' ').trim();
-    const degreeWord = DEGREE_KEYWORDS.find((k) => text.toLowerCase().includes(k));
-    const years = [...text.matchAll(YEAR_RE)].map((m) => parseInt(m[1], 10));
-    const year = years.length ? Math.max(...years.filter((y) => y <= new Date().getFullYear())) : null;
+function extractProjects(lines, categorized) {
+  return splitIntoBlocks(lines).map(([name, ...details]) => {
+    const text = [name, ...details].join(' ');
     return {
-      degree: degreeWord ? degreeWord.toUpperCase() : 'Degree',
-      detail: text,
-      year: year || '',
-    };
-  });
-}
-
-function extractCertifications(certLines) {
-  if (!certLines?.length) return [];
-  return certLines
-    .map((l) => cleanBullet(l).trim())
-    .filter((l) => l && l.length > 2);
-}
-
-function splitProjectEntries(lines) {
-  // Projects are often listed consecutively without blank-line separators.
-  // Start a new entry on a title-like line (short, separator punctuation, or
-  // containing a link) so multi-project sections parse correctly.
-  const entries = [];
-  let current = [];
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) {
-      if (current.length) entries.push(current);
-      current = [];
-      continue;
-    }
-    const hasUrl = /https?:\/\//.test(line);
-    const isTitleLike = !isBullet(line)
-      && line.length <= 60
-      && !line.endsWith('.')
-      && /(- |– |— |: )/.test(line);
-    if ((hasUrl || isTitleLike) && current.length) {
-      entries.push(current);
-      current = [];
-    }
-    current.push(line);
-  }
-  if (current.length) entries.push(current);
-  return entries;
-}
-
-function extractProjects(projectLines, categorized) {
-  if (!projectLines?.length) return [];
-  const blocks = splitProjectEntries(projectLines);
-  return blocks.map((block) => {
-    const header = block[0] || '';
-    const rest = block.slice(1);
-    const description = rest.filter((l) => !isBullet(l)).join(' ').trim();
-    const bullets = rest.filter(isBullet).map(cleanBullet).filter(Boolean);
-    const fullText = block.join(' ');
-    const linkMatch = fullText.match(/https?:\/\/[^\s)]+/);
-    const techsFound = uniq(
-      categorized.technologies.filter((t) => matchKeyword(fullText.toLowerCase(), t.toLowerCase()))
-    );
-    return {
-      name: header.replace(/[:\-–—|].*$/, '').trim() || 'Project',
-      description: description || bullets.join(' '),
-      technologies: techsFound,
-      link: linkMatch ? linkMatch[0] : '',
+      name,
+      details,
+      description: details.join(' '),
+      technologies: categorized.technologies.filter((tech) => matchKeyword(text, tech)),
+      link: text.match(URL_RE)?.[0] || '',
     };
   });
 }
@@ -554,7 +378,7 @@ function computeATS(parsed) {
   }
 
   // Experience strength.
-  const years = parsed.yearsOfExperience;
+  const years = parsed.yearsOfExperience ?? 0;
   let experienceStrength = 0;
   if (experience.length || years) {
     experienceStrength = Math.min(100,
@@ -598,7 +422,7 @@ function computeATS(parsed) {
 
 function buildStrengths(parsed, ats) {
   const out = [];
-  const { categorized, contact, experience, projects, yearsOfExperience } = parsed;
+  const { categorized, contact, projects } = parsed;
   const hasReact = categorized.frameworks.some((f) => /^react$/i.test(f));
   const hasNode = categorized.frameworks.some((f) => /node/i.test(f));
   const hasMongo = categorized.databases.some((d) => /mongo/i.test(d));
@@ -610,7 +434,6 @@ function buildStrengths(parsed, ats) {
   if (categorized.technologies.length >= 15) out.push('Good technical skill coverage');
   if (categorized.frameworks.length >= 4) out.push('Broad framework coverage');
   if (categorized.cloud.length > 0 && categorized.devops.length > 0) out.push('Cloud & DevOps awareness');
-  if (yearsOfExperience >= 3) out.push(`${yearsOfExperience}+ years of experience`);
   if (contact.github) out.push('GitHub presence');
   if (ats.actionVerbQuality >= 70) out.push('Strong action verbs');
   if (ats.formattingCompleteness >= 80) out.push('ATS-friendly formatting');
@@ -633,7 +456,7 @@ function buildSuggestions(parsed, ats) {
   if (!education.length) out.push('Add an education section');
   if (categorized.cloud.length === 0) out.push('Add cloud or deployment experience');
   if (categorized.databases.length === 0) out.push('Mention databases you have worked with');
-  if (parsed.yearsOfExperience < 2 && experience.length < 2) out.push('Emphasize internships, projects, and hands-on experience');
+  if (parsed.yearsOfExperience !== null && parsed.yearsOfExperience < 2 && experience.length < 2) out.push('Emphasize internships, projects, and hands-on experience');
   if (!contact.phone) out.push('Add a phone number');
   if (ats.missingSections.includes('Certifications')) out.push('Add relevant certifications');
 
@@ -647,20 +470,21 @@ export function analyzeResume(text, fileName = '') {
     throw new Error('No text could be extracted from this resume. If it is a scanned image, upload a text-based PDF or DOCX.');
   }
 
-  const contact = extractContact(cleanedText);
-  const fullName = extractName(cleanedText, contact);
   const categorized = categorizeSkills(cleanedText);
   const sectionMap = getSectionMap(cleanedText);
+  const contact = extractContact(sectionMap.preamble.join('\n'));
+  const fullName = extractName(sectionMap.preamble);
 
   const experience = extractExperience(sectionMap.experience || []);
-  const education = extractEducation(sectionMap.education || []);
-  const certifications = extractCertifications(sectionMap.certifications || []);
+  const education = splitIntoBlocks(sectionMap.education || []).map((lines) => ({ detail: lines.join('\n') }));
+  const certifications = (sectionMap.certifications || []).filter(Boolean);
   const projects = extractProjects(sectionMap.projects || [], categorized);
   const experienceText = (sectionMap.experience || []).join('\n');
   const hasSummary = Boolean(sectionMap.summary && sectionMap.summary.join('').trim());
-  const sectionHeadings = Object.keys(sectionMap).filter((k) => (sectionMap[k] || []).join('').trim());
+  const sectionHeadings = Object.keys(sectionMap).filter((key) => key !== 'preamble' && sectionMap[key].some(Boolean));
 
-  const yearsOfExperience = estimateYearsOfExperience(cleanedText, experience);
+  const experienceTotal = extractExperienceTotal(sectionMap);
+  const yearsOfExperience = experienceTotal?.years ?? null;
 
   const parsed = {
     contact, categorized, experience, education, certifications, projects,
@@ -679,6 +503,7 @@ export function analyzeResume(text, fileName = '') {
     linkedin: contact.linkedin,
     github: contact.github,
     portfolio: contact.portfolio,
+    statedSkills: (sectionMap.skills || []).filter(Boolean),
     skills: categorized.skills,
     programmingLanguages: categorized.programmingLanguages,
     frameworks: categorized.frameworks,
@@ -689,6 +514,7 @@ export function analyzeResume(text, fileName = '') {
     technologies: categorized.technologies,
     workExperience: experience,
     yearsOfExperience,
+    statedExperienceTotal: experienceTotal?.text ?? '',
     education,
     certifications,
     projects,
