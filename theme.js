@@ -159,4 +159,47 @@ const theme = createTheme({
   }
 });
 
+// Scoped to the landing page and candidate workspace.
+export const candidateTheme = createTheme({
+  palette: {
+    mode: 'dark',
+    primary: { main: '#ffa6c7', light: '#ffc6dc', dark: '#ef89b0', contrastText: '#301422' },
+    background: { default: '#140e17', paper: '#19121c' },
+    text: { primary: '#fff3ef', secondary: '#d3c1cd' },
+    divider: '#503c4e',
+    error: { main: '#ffaca6' },
+  },
+  typography: {
+    fontFamily: theme.typography.fontFamily,
+    body1: { lineHeight: 1.6 },
+    body2: { lineHeight: 1.6 },
+    button: { textTransform: 'none', fontWeight: 650 },
+  },
+  shape: { borderRadius: 12 },
+  components: {
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: { root: { minHeight: 44, paddingInline: 18 } },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { backgroundColor: '#160f19' },
+        notchedOutline: { borderColor: '#86687e' },
+      },
+    },
+  },
+});
+
+export const candidateGlass = {
+  backgroundColor: '#2b1e2d',
+  border: '1px solid #62485e',
+  borderTopColor: '#a77794',
+  borderRadius: 3,
+  boxShadow: 'inset 0 1px 0 rgba(255, 222, 239, .13), 0 17px 42px rgba(6, 3, 9, .31)',
+  '@supports (backdrop-filter: blur(12px))': {
+    backgroundColor: 'rgba(51, 32, 51, .74)',
+    backdropFilter: 'blur(12px)',
+  },
+};
+
 export default theme;

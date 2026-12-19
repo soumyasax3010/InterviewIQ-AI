@@ -2,7 +2,6 @@
 // Runs entirely in the browser — the uploaded file is never sent anywhere.
 // PDF: pdfjs-dist (worker loaded from CDN matching the installed version).
 // DOCX: mammoth (prebuilt browser bundle).
-// TXT: native File.text().
 
 export const MAX_RESUME_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -84,7 +83,11 @@ export async function extractResumeText(file) {
   try {
     if (kind === 'pdf') {
       const arrayBuffer = await file.arrayBuffer();
-      return await extractPdfText(arrayBuffer);
+      const text = await extractPdfText(arrayBuffer);
+      if (!text.trim()) {
+        throw new Error('No selectable text was found. If this is a scanned PDF, run OCR or upload a text-based PDF or DOCX.');
+      }
+      return text;
     }
     if (kind === 'docx') {
       const arrayBuffer = await file.arrayBuffer();
@@ -101,4 +104,17 @@ export async function extractResumeText(file) {
   }
 
   throw new Error('Unsupported file type.');
+}
+
+export async function extractJobDescriptionText(file) {
+  if (!file || (!classifyFile(file) && !file.name.toLowerCase().endsWith('.txt'))) {
+    throw new Error('Please select a PDF, DOCX, or TXT job description.');
+  }
+  if (!file.size || file.size > MAX_RESUME_BYTES) {
+    throw new Error('Choose a non-empty job description no larger than 10 MB.');
+  }
+
+  const text = !classifyFile(file) ? await file.text() : await extractResumeText(file);
+  if (!text.trim()) throw new Error('No text could be extracted from this job description.');
+  return text;
 }
